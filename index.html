@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Weather Model - Realistic Day/Night Cycle</title>
+    <title>Weather Model - Dynamic Waves</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -106,9 +106,6 @@
         .math-panel h3 { color: #60a5fa; font-size: 9px; border-bottom: 1px solid #334155; margin-bottom: 2px; padding-bottom: 1px;}
         .math-panel div { display: flex; justify-content: space-between; }
         .in { color: #4ade80; } .out { color: #f87171; } .val { color: #fbbf24; font-weight: bold; }
-        
-        /* تنبيه إن الشمس بتغيب */
-        .night-indicator { color: #94a3b8; font-size: 7px; margin-top: 2px; }
 
         /* الجزئيات */
         .particle { position: absolute; z-index: 6; pointer-events: none; }
@@ -124,9 +121,21 @@
         /* صفحة الرسومات */
         #graphs-page { background: #f8fafc; color: #333; overflow-y: auto; padding: 60px 20px 20px; }
         .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 1200px; margin: 0 auto; }
-        .chart-card { background: white; border-radius: 10px; padding: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
-        .equation-title { font-size: 14px; font-weight: bold; text-align: center; margin-bottom: 10px; }
-        .chart-wrapper { height: 250px; position: relative; }
+        .chart-card { 
+            background: white; border-radius: 10px; padding: 15px; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05); border: 1px solid #e2e8f0;
+            display: flex; flex-direction: column;
+        }
+        .equation-title { 
+            font-size: 14px; font-weight: bold; text-align: center; 
+            color: #1e293b; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 2px solid #e2e8f0;
+        }
+        .eq-math { 
+            font-family: 'Courier New', monospace; background: #f1f5f9; 
+            padding: 4px 8px; border-radius: 5px; color: #0f172a; 
+            display: inline-block; margin-top: 5px; font-size: 12px;
+        }
+        .chart-wrapper { flex-grow: 1; height: 250px; position: relative; }
     </style>
 </head>
 <body>
@@ -229,20 +238,39 @@
     <!-- صفحة الرسومات -->
     <div id="graphs-page" class="page">
         <div class="charts-grid">
+            <!-- الرسمة الأولى -->
             <div class="chart-card">
-                <div class="equation-title">Temperature (T)</div>
+                <div class="equation-title">
+                    Temperature Dynamics<br>
+                    <span class="eq-math">dT/dt = S(t) + LβV - λT - ηR</span>
+                </div>
                 <div class="chart-wrapper"><canvas id="chart-T"></canvas></div>
             </div>
+            
+            <!-- الرسمة الثانية -->
             <div class="chart-card">
-                <div class="equation-title">Water Vapor (V)</div>
+                <div class="equation-title">
+                    Water Vapor Dynamics<br>
+                    <span class="eq-math">dV/dt = E(t) + αT - βV - σV</span>
+                </div>
                 <div class="chart-wrapper"><canvas id="chart-V"></canvas></div>
             </div>
+            
+            <!-- الرسمة الثالثة -->
             <div class="chart-card">
-                <div class="equation-title">Clouds (C)</div>
+                <div class="equation-title">
+                    Cloud Formation Dynamics<br>
+                    <span class="eq-math">dC/dt = βV - δTC - γC</span>
+                </div>
                 <div class="chart-wrapper"><canvas id="chart-C"></canvas></div>
             </div>
+            
+            <!-- الرسمة الرابعة -->
             <div class="chart-card">
-                <div class="equation-title">Rainfall (R)</div>
+                <div class="equation-title">
+                    Rainfall Dynamics<br>
+                    <span class="eq-math">dR/dt = γC - μR</span>
+                </div>
                 <div class="chart-wrapper"><canvas id="chart-R"></canvas></div>
             </div>
         </div>
@@ -250,26 +278,28 @@
 
     <script>
         // ==========================================
-        // 1. إعدادات الموديل (المعدلة عشان تبقى واقعية)
+        // 1. إعدادات الموديل
         // ==========================================
         const P = { 
-            S_max: 4,   // أقصى تسخين شمسي (وقت الضهر)
-            lambda: 0.1, 
-            L: 1, beta: 0.2, 
-            E_max: 2,   // أقصى تبخر أساسي (بالنهار)
-            alpha: 0.1, sigma: 0.1, delta: 0.01, gamma: 0.4, eta: 0.1, mu: 0.2 
+            S_max: 4, lambda: 0.1, L: 1, beta: 0.2, 
+            E_max: 2, alpha: 0.1, sigma: 0.1, delta: 0.01, gamma: 0.4, eta: 0.1, mu: 0.2 
         };
         
         let T, V, C, R, t;
         const T0 = 10, V0 = 2, C0 = 1, R0 = 0; 
-        
-        let cycleTime = 8.0; // نبدأ الساعة 8 الصبح
+        let cycleTime = 8.0; 
         let simInterval, isRunning = false, simSpeed = 1; 
 
         function switchPage(pageId, btn) {
             document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
             document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
             document.getElementById(pageId).classList.add('active'); btn.classList.add('active');
+            
+            if (pageId === 'graphs-page') {
+                setTimeout(() => {
+                    chartT.resize(); chartV.resize(); chartC.resize(); chartR.resize();
+                }, 50);
+            }
         }
 
         function setSpeed(speed, btn) {
@@ -279,17 +309,39 @@
             if(isRunning) { clearInterval(simInterval); simInterval = setInterval(runStep, 100 / simSpeed); }
         }
 
-        // الرسومات
-        const maxDataPoints = 150;
-        const chartOpts = { responsive: true, maintainAspectRatio: false, animation: false, scales: { x: { display: false } }, plugins: { legend: { display: false } } };
+        // ==========================================
+        // 2. إعداد الرسومات (تحديث أوتوماتيك للمحور Y)
+        // ==========================================
+        const maxDataPoints = 500; // زودنا النقط عشان نشوف الموجة كاملة
+        
         function initChart(id, color) {
-            return new Chart(document.getElementById(id).getContext('2d'), {
-                type: 'line', data: { labels: [], datasets: [{ data: [], borderColor: color, borderWidth: 2, pointRadius: 0 }] }, options: chartOpts
+            const ctx = document.getElementById(id).getContext('2d');
+            return new Chart(ctx, {
+                type: 'line', 
+                data: { labels: [], datasets: [{ data: [], borderColor: color, borderWidth: 2, pointRadius: 0, tension: 0.4 }] }, 
+                options: {
+                    responsive: true, maintainAspectRatio: false, animation: false,
+                    scales: { 
+                        x: { display: false }, 
+                        y: { 
+                            // بنسيب الشارت يظبط نفسه أوتوماتيك عشان يظهر التغيرات
+                            beginAtZero: false,
+                            grace: '20%' 
+                        } 
+                    },
+                    plugins: { legend: { display: false } } 
+                }
             });
         }
-        const chartT = initChart('chart-T', '#ef4444'), chartV = initChart('chart-V', '#3b82f6');
-        const chartC = initChart('chart-C', '#8b5cf6'), chartR = initChart('chart-R', '#f59e0b');
 
+        const chartT = initChart('chart-T', '#ef4444');  
+        const chartV = initChart('chart-V', '#3b82f6');   
+        const chartC = initChart('chart-C', '#8b5cf6');   
+        const chartR = initChart('chart-R', '#f59e0b');   
+
+        // ==========================================
+        // 3. المحاكاة
+        // ==========================================
         function resetSim() {
             clearInterval(simInterval); isRunning = false; T = T0; V = V0; C = C0; R = R0; t = 0; cycleTime = 8.0;
             document.getElementById('playBtn').innerText = "▶️ Start";
@@ -311,16 +363,13 @@
         function runStep() {
             let dt = 0.05 * simSpeed; 
             
-            // 💡 السر هنا: حساب تأثير الشمس بناءً على الساعة
-            // لو إحنا بين 6 الصبح و 6 المغرب، الشمس شغالة. غير كده صفر.
             let solarFactor = 0;
             if (cycleTime >= 6 && cycleTime <= 18) {
-                // بنستخدم دالة الـ Sine عشان التسخين يبقى ضعيف الصبح، قوي بالضهر، ويضعف بالعصر
                 solarFactor = Math.sin(Math.PI * (cycleTime - 6) / 12); 
             }
 
-            let termS0 = P.S_max * solarFactor; // التسخين مش ثابت، بيعتمد على الشمس
-            let termE0 = P.E_max * (0.1 + 0.9 * solarFactor); // التبخر بيقل جداً بالليل (بس مش بيوصل صفر بسبب الرياح)
+            let termS0 = P.S_max * solarFactor; 
+            let termE0 = P.E_max * (0.1 + 0.9 * solarFactor); 
 
             let termLBV = P.L * P.beta * V, termLT = P.lambda * T, termER = P.eta * R;
             let termAT = P.alpha * T, termBV = P.beta * V, termSV = P.sigma * V;
@@ -333,7 +382,8 @@
 
             T += dt * dT; V += dt * dV; C += dt * dC; R += dt * dR; t += dt; 
             
-            cycleTime += dt * 0.2; 
+            // 🔴 السر هنا: زودنا سرعة الوقت لـ 1.5 عشان دورة اليوم تخلص بسرعة ونشوف الموجات
+            cycleTime += dt * 1.5; 
             if (cycleTime >= 24) cycleTime -= 24;
 
             T = Math.max(0, T); V = Math.max(0, V); C = Math.max(0, C); R = Math.max(0, R);
@@ -373,12 +423,10 @@
         }
 
         function updateEnv() {
-            // الساعة
             let hour = Math.floor(cycleTime), minute = Math.floor((cycleTime - hour) * 60);
             let ampm = hour >= 12 ? 'PM' : 'AM', displayHour = hour % 12; displayHour = displayHour ? displayHour : 12;
             document.getElementById('clock-text').innerText = `${displayHour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} ${ampm}`;
 
-            // الخلفية
             let bg = '';
             if (cycleTime >= 5 && cycleTime < 7) bg = 'linear-gradient(to bottom, #f97316 0%, #60a5fa 100%)'; 
             else if (cycleTime >= 7 && cycleTime < 16) bg = 'linear-gradient(to bottom, #3b82f6 0%, #93c5fd 100%)'; 
@@ -386,21 +434,17 @@
             else bg = 'linear-gradient(to bottom, #0b132b 0%, #1c2541 100%)'; 
             document.getElementById('scene').style.background = bg;
 
-            // الشمس
             let sunW = document.getElementById('sun-visual');
             let isDay = (cycleTime >= 6 && cycleTime <= 18);
             if (isDay) {
                 let progress = (cycleTime - 6) / 12; 
                 let sunX = 15 + progress * 70;
                 let sunY = 85 - Math.sin(progress * Math.PI) * 65;
-                sunW.style.left = sunX + '%';
-                sunW.style.top = sunY + '%';
-                sunW.style.opacity = 1;
+                sunW.style.left = sunX + '%'; sunW.style.top = sunY + '%'; sunW.style.opacity = 1;
             } else {
                 sunW.style.opacity = 0; 
             }
 
-            // حركة السحاب
             let c1X = 30 + Math.sin(t * 0.2) * 15; 
             let c2X = 70 + Math.cos(t * 0.2) * 15; 
 
@@ -412,15 +456,12 @@
             c2.style.left = c2X + '%'; c2.style.top = '25%';
             c2.style.transform = `translate(-50%, -50%) scale(${0.5 + R * 0.05})`;
 
-            // بوكس البخار
             let vBox = document.getElementById('panel-V');
             vBox.style.left = (15 + Math.sin(t * 0.8) * 10) + '%'; 
 
-            // جزئيات البخار والمطر
             if (Math.random() < V / 30) {
                 let p = document.createElement('div'); p.className = 'particle vapor';
-                p.style.left = (10 + Math.random() * 80) + '%'; 
-                p.style.bottom = '15%';
+                p.style.left = (10 + Math.random() * 80) + '%'; p.style.bottom = '15%';
                 document.getElementById('vapor-container').appendChild(p);
                 let pos = 15, id = setInterval(() => { if (pos > 60) { clearInterval(id); p.remove(); } else { pos += 1.5; p.style.bottom = pos + '%'; p.style.opacity = 1 - ((pos-15)/45); } }, 50);
             }
